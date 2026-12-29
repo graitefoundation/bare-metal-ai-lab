@@ -1,9 +1,9 @@
-﻿from fastapi import FastAPI
+﻿from fastapi import FastAPI, HTTPException
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 import requests
 
-app = FastAPI(title="SNS Exports Local AI RAG API", version="1.1")
+app = FastAPI(title="SNS Exports Local AI RAG API", version="1.2")
 
 with open("sns_policies.txt", "r", encoding="utf-8") as f:
     POLICY_CHUNKS = [p.strip() for p in f.read().split("\n\n") if p.strip()]
@@ -26,29 +26,42 @@ def root():
 def ask_policy_assistant(req: QuestionRequest):
     context = retrieve_policy(req.question)
 
-    # Few-Shot example teaches sub-1B models how to handle "non-refundable unless..." logic
+    # Compact Few-Shot example (keeps token count low so Celeron CPU responds fast)
     system_prompt = (
-        "You are an internal policy assistant for SNS Exports. Answer strictly using the Policy Context.\n"
+        "Answer strictly using Policy Context.\n"
         "Example:\n"
-        "Policy Context: Gift cards are non-refundable unless unused within 24 hours.\n"
-        "Question: Can a customer return a gift card for a refund?\n"
-        "Answer: No, gift cards are non-refundable unless unused within 24 hours."
+        "Policy: Items are non-refundable unless broken.\n"
+        "Q: Can I return an item?\n"
+        "A: No, items are non-refundable unless broken."
     )
-    user_prompt = f"Policy Context: {context}\nQuestion: {req.question}\nAnswer:"
+    user_prompt = f"Policy: {context}\nQ: {req.question}\nA:"
 
-    response = requests.post(
-        "http://localhost:8090/v1/chat/completions",
-        json={
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
-            "temperature": 0.0,
-            "seed": 42,
-            "max_tokens": 90
-        },
-        timeout=60
-    )
+    try:
+        response = requests.post(
+            "http://localhost:8090/v1/chat/completions",
+            json={
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ],
+                "temperature": 0.0,
+                "seed": 42,
+                "max_tokens": 90
+            },
+            timeout=120
+        )
+        response.raise_for_status()
+    except requests.exceptions.ConnectionError:
+        raise HTTPException(
+            status_code=503,
+            detail="AI Inference Engine (llama-server) is offline on port 8090. Start llama-server.exe first."
+        )
+    except requests.exceptions.Timeout:
+        raise HTTPException(
+            status_code=504,
+            detail="CPU inference timed out after 120s. Try a smaller model (sns-kb-135m.gguf)."
+        )
+
     answer = response.json()["choices"][0]["message"]["content"].strip()
     return {
         "question": req.question,
