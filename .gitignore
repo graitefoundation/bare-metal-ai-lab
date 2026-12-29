@@ -1,0 +1,15 @@
+﻿# Python virtual environment & caches
+venv/
+__pycache__/
+*.pyc
+
+# Large binary model files & training checkpoints (already on Hugging Face)
+*.gguf
+*.zip
+*.safetensors
+*.bin
+checkpoints/
+sns-kb-135m-hf/
+
+# Cloned external llama.cpp repo
+llama.cpp/
