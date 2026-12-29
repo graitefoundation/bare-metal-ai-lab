@@ -17,3 +17,5 @@ llama.cpp/
 # Generated Office Decks
 *.pptx
 *.docx
+
+*.pdf
