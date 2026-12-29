@@ -13,3 +13,7 @@ sns-kb-135m-hf/
 
 # Cloned external llama.cpp repo
 llama.cpp/
+
+# Generated Office Decks
+*.pptx
+*.docx
